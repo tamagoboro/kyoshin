@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 強震モニターは http で配信されているため、このドメインだけ平文通信を許可する -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">kmoni.bosai.go.jp</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,14 @@
+*.iml
+.gradle/
+/local.properties
+.idea/
+.DS_Store
+build/
+/captures
+.externalNativeBuild
+.cxx
+*.keystore
+*.jks
+
+# 署名を固定するためのデバッグ用キー（上書きインストールできるように共有）
+!app/debug.keystore

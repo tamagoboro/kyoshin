@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Kyoshin" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#11161F</item>
+        <item name="android:statusBarColor">#11161F</item>
+        <item name="android:navigationBarColor">#11161F</item>
+    </style>
+    <style name="Theme.Kyoshin.Alert" parent="Theme.Kyoshin">
+        <item name="android:windowBackground">#7A0010</item>
+    </style>
+</resources>

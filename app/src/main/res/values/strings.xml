@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">強震モニター</string>
+    <string name="widget_name">地震と揺れ</string>
+    <string name="widget_desc">最新の地震と今の揺れを表示します</string>
+</resources>
