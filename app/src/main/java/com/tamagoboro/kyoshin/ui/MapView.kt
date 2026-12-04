@@ -27,6 +27,9 @@ import com.tamagoboro.kyoshin.geo.JapanMap
 import com.tamagoboro.kyoshin.geo.Proj
 import kotlin.math.min
 
+fun Color.toArgbInt(): Int =
+    android.graphics.Color.argb((alpha * 255).toInt(), (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
+
 data class MapPalette(val sea: Color, val land: Color, val border: Color, val coast: Color, val label: Color)
 
 fun mapPalette(index: Int): MapPalette = when (index) {

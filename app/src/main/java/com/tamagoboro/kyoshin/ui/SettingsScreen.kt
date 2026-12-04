@@ -88,7 +88,6 @@ fun SettingsScreen(onDev: () -> Unit) {
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { HealthCard() }
         item {
             StatCard("自分の場所") {
                 PrefPicker(Settings.homePref, allowEmpty = true, label = "都道府県") { Settings.homePref = it }
@@ -121,78 +120,10 @@ fun SettingsScreen(onDev: () -> Unit) {
             }
         }
         item {
-            StatCard("地震情報の通知") {
-                Toggle("地震情報を通知する", Settings.notifyQuake) { Settings.notifyQuake = it }
-                Text("全国でこの震度以上なら通知", fontSize = 13.sp)
-                ScalePick(Settings.notifyMinScale) { Settings.notifyMinScale = it }
-                Text("自分の地域でこの震度以上なら通知", fontSize = 13.sp)
-                ScalePick(Settings.notifyMyAreaMinScale) { Settings.notifyMyAreaMinScale = it }
-                Text("通知する都道府県（選ばなければ全国。震度5強以上は常に通知）", fontSize = 13.sp)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Prefs.all.forEach { p ->
-                        val sel = p in Settings.notifyPrefs
-                        FilterChip(selected = sel, onClick = {
-                            Settings.notifyPrefs = if (sel) Settings.notifyPrefs - p else Settings.notifyPrefs + p
-                        }, label = { Text(p, fontSize = 12.sp) })
-                    }
-                }
-                Toggle("津波予報を通知する", Settings.notifyTsunami) { Settings.notifyTsunami = it }
-            }
-        }
-        item {
-            StatCard("夜間モード") {
-                Toggle("夜は大きい地震だけ音を鳴らす", Settings.nightEnabled) { Settings.nightEnabled = it }
-                Text("時間帯：${hm(Settings.nightStart)} 〜 ${hm(Settings.nightEnd)}", fontSize = 13.sp)
-                Slider(Settings.nightStart / 30f, { Settings.nightStart = it.toInt() * 30 }, valueRange = 0f..47f, steps = 46)
-                Slider(Settings.nightEnd / 30f, { Settings.nightEnd = it.toInt() * 30 }, valueRange = 0f..47f, steps = 46)
-                Text("夜間でも音を鳴らす震度", fontSize = 13.sp)
-                ScalePick(Settings.nightMinScale) { Settings.nightMinScale = it }
-            }
-        }
-        item {
-            StatCard("緊急地震速報") {
-                Toggle("緊急地震速報で知らせる", Settings.eewNotify) { Settings.eewNotify = it }
-                Toggle("全画面で表示する", Settings.eewFullscreen) { Settings.eewFullscreen = it }
-                Toggle("予報（強震モニタ）でも知らせる", Settings.eewForecast) { Settings.eewForecast = it }
-                Text("この震度以上が予想されたら知らせる（自分の都道府県が対象なら常に）", fontSize = 13.sp)
-                ScalePick(Settings.eewMinScale, withZero = true) { Settings.eewMinScale = it }
-                OutlinedButton(onClick = {
-                    runCatching {
-                        context.startActivity(Intent(AndroidSettings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + context.packageName)))
-                    }
-                }) { Text("全画面通知の許可を開く（Android 14 以降）") }
-            }
-        }
-        item {
-            StatCard("音・読み上げ") {
-                Toggle("マナーモードでも鳴らす（アラーム音量で鳴らす）", Settings.bypassSilent) { Settings.bypassSilent = it }
-                Toggle("読み上げる", Settings.tts) { Settings.tts = it }
-                OutlinedButton(onClick = {
-                    runCatching { context.startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
-                }) { Text("おやすみモードを通す許可を開く") }
-            }
-        }
-        item {
             StatCard("強震モニタ") {
-                Toggle("近くで揺れたら知らせる（地点の登録が必要）", Settings.shakeNotify) { Settings.shakeNotify = it }
-                Text("知らせる計測震度：${fmt(Settings.shakeThreshold, 1)}（震度${Scale.instrumentalLabel(Settings.shakeThreshold)}相当）", fontSize = 13.sp)
-                Slider(Settings.shakeThreshold.toFloat(), { Settings.shakeThreshold = (Math.round(it * 2) / 2.0) }, valueRange = 0.5f..5f)
                 Toggle("揺れを自動で録画する", Settings.recordShakes) { Settings.recordShakes = it }
                 Text("録画を始める計測震度：${fmt(Settings.recordThreshold, 1)}（3地点以上）", fontSize = 13.sp)
                 Slider(Settings.recordThreshold.toFloat(), { Settings.recordThreshold = (Math.round(it * 2) / 2.0) }, valueRange = 0.5f..4f)
-            }
-        }
-        item {
-            StatCard("常駐") {
-                Toggle("アプリを閉じても地震情報を受信する", Settings.bgService) { Settings.bgService = it }
-                Toggle("強震モニタも常時監視する（電池を多く使います）", Settings.bgKmoni) { Settings.bgKmoni = it }
-                Toggle("常駐通知に今の揺れを表示", Settings.ongoingShake) { Settings.ongoingShake = it }
-                OutlinedButton(onClick = {
-                    runCatching {
-                        context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName)))
-                    }
-                }) { Text("電池の最適化から外す") }
-                Hint("止まってしまう場合は、電池の最適化から外してください。")
             }
         }
         item {
@@ -253,47 +184,6 @@ fun ScalePick(value: Int, withZero: Boolean = false, onPick: (Int) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         (if (withZero) listOf(0) + Scale.codes else Scale.codes).forEach { s ->
             FilterChip(selected = value == s, onClick = { onPick(s) }, label = { Text(if (s == 0) "すべて" else Scale.label(s)) })
-        }
-    }
-}
-
-
-/** 動かない原因になりやすい許可・設定をまとめて確認する */
-@Composable
-fun HealthCard() {
-    val context = LocalContext.current
-    var tick by remember { mutableStateOf(0) }
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        tick++
-        onPauseOrDispose { }
-    }
-    tick.hashCode()
-    val nm = context.getSystemService(android.app.NotificationManager::class.java)
-    val pm = context.getSystemService(android.os.PowerManager::class.java)
-    val notif = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
-    val full = if (android.os.Build.VERSION.SDK_INT >= 34) nm.canUseFullScreenIntent() else true
-    val battery = pm.isIgnoringBatteryOptimizations(context.packageName)
-    val dnd = nm.isNotificationPolicyAccessGranted
-    val pkg = Uri.parse("package:" + context.packageName)
-    val items = listOf(
-        Triple("通知", notif) { Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName) },
-        Triple("全画面通知（緊急地震速報）", full) { Intent(AndroidSettings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) },
-        Triple("電池の最適化の対象外（常駐が止まらない）", battery) { Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg) },
-        Triple("おやすみモード中も鳴らす", dnd) { Intent(AndroidSettings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) },
-        Triple("自分の場所", Settings.hasHome) { null },
-    )
-    val ng = items.count { !it.second }
-    StatCard(if (ng == 0) "状態チェック：すべてOK" else "状態チェック：${ng}件 要確認") {
-        items.forEach { (label, ok, intent) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (ok) "✓" else "!", color = if (ok) androidx.compose.ui.graphics.Color(0xFF4CBF5F) else androidx.compose.ui.graphics.Color(0xFFFF6B6B), modifier = Modifier.padding(end = 8.dp))
-                Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                if (!ok) {
-                    val i = intent()
-                    if (i != null) TextButton(onClick = { runCatching { context.startActivity(i) } }) { Text("設定する") }
-                    else Text("下で登録", fontSize = 12.sp)
-                }
-            }
         }
     }
 }

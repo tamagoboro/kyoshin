@@ -1,105 +1,20 @@
 package com.tamagoboro.kyoshin.service
 
-import android.app.Service
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
-import android.os.IBinder
-import androidx.core.app.ServiceCompat
-import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.tamagoboro.kyoshin.alert.AlarmSound
-import com.tamagoboro.kyoshin.alert.Notifier
 import com.tamagoboro.kyoshin.core.Hub
-import com.tamagoboro.kyoshin.core.Realtime
 import com.tamagoboro.kyoshin.data.Settings
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.launch
+import com.tamagoboro.kyoshin.widget.KmoniWidget
 import java.util.concurrent.TimeUnit
-
-/** WebSocket をつなぎ続ける常駐サービス。設定で強震モニタの常時監視もここで行う */
-class MonitorService : Service() {
-    private var job: Job? = null
-    private var kmoniHeld = false
-
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onCreate() {
-        super.onCreate()
-        val n = Notifier.ongoing(this, "接続準備中")
-        ServiceCompat.startForeground(
-            this, Notifier.ID_ONGOING, n,
-            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
-        )
-        Hub.startSocket()
-        job = Hub.scope.launch {
-            combine(Hub.wsInfo, Settings.version) { info, _ -> info }.collect { info ->
-                Notifier.ongoingBase = info + if (Settings.bgKmoni) "・強震モニタ監視中" else ""
-                Notifier.updateOngoing(this@MonitorService, null, null)
-                val want = Settings.bgKmoni
-                if (want && !kmoniHeld) { Realtime.acquire(); kmoniHeld = true }
-                if (!want && kmoniHeld) { Realtime.release(); kmoniHeld = false }
-            }
-        }
-    }
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
-
-    override fun onDestroy() {
-        job?.cancel()
-        if (kmoniHeld) { Realtime.release(); kmoniHeld = false }
-        Hub.stopSocket()
-        super.onDestroy()
-    }
-
-    companion object {
-        fun start(context: Context) {
-            if (!Settings.bgService) return
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, MonitorService::class.java)) }
-            Watchdog.schedule(context)
-        }
-
-        fun stop(context: Context) {
-            context.stopService(Intent(context, MonitorService::class.java))
-        }
-    }
-}
-
-/** 端末の再起動後に常駐を再開する */
-class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        MonitorService.start(context)
-    }
-}
-
-/** 通知のボタン */
-class ActionReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            ACT_STOP -> {
-                Settings.bgService = false
-                MonitorService.stop(context)
-                AlarmSound.stop()
-            }
-            ACT_SAFE -> SafeMessage.send(context)
-        }
-    }
-
-    companion object {
-        const val ACT_STOP = "com.tamagoboro.kyoshin.STOP"
-        const val ACT_SAFE = "com.tamagoboro.kyoshin.SAFE"
-    }
-}
 
 /** 「無事です」を共有する */
 object SafeMessage {
@@ -180,20 +95,22 @@ object SafeMessage {
     }
 }
 
-/** 15 分ごとに常駐が生きているか確認して、落ちていたら起こす */
-class Watchdog(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+/** 15 分ごとにウィジェットを更新する（最新の地震と、強震モニタの地図） */
+class WidgetWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        if (Settings.bgService) MonitorService.start(applicationContext)
-        com.tamagoboro.kyoshin.widget.KmoniWidget.refresh(applicationContext, force = true)
+        runCatching { Hub.refreshHistory() }
+        KmoniWidget.refresh(applicationContext, force = true)
         return Result.success()
     }
 
     companion object {
         fun schedule(context: Context) {
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                "watchdog",
+            val wm = WorkManager.getInstance(context)
+            wm.cancelUniqueWork("watchdog") // 以前の版の常駐見張り
+            wm.enqueueUniquePeriodicWork(
+                "widget",
                 ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<Watchdog>(15, TimeUnit.MINUTES).build(),
+                PeriodicWorkRequestBuilder<WidgetWorker>(15, TimeUnit.MINUTES).build(),
             )
         }
     }

@@ -1,15 +1,12 @@
 package com.tamagoboro.kyoshin
 
-import android.Manifest
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -33,10 +30,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.tamagoboro.kyoshin.core.Hub
 import com.tamagoboro.kyoshin.data.Settings
-import com.tamagoboro.kyoshin.service.MonitorService
+import com.tamagoboro.kyoshin.service.WidgetWorker
 import com.tamagoboro.kyoshin.ui.BosaiScreen
 import com.tamagoboro.kyoshin.ui.DevScreen
 import com.tamagoboro.kyoshin.ui.KyoshinTheme
@@ -52,16 +47,11 @@ class MainActivity : ComponentActivity() {
     private val navTab = mutableStateOf("")
     private val navQuake = mutableStateOf("")
 
-    private val askNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         readIntent(intent)
-        if (Build.VERSION.SDK_INT >= 33) askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
-        Hub.startSocket()
-        MonitorService.start(this)
-        com.tamagoboro.kyoshin.service.Watchdog.schedule(this)
+        WidgetWorker.schedule(this)
         setContent { KyoshinTheme { Root() } }
     }
 
@@ -90,11 +80,6 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(v) {
             if (Settings.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            if (Settings.bgService) MonitorService.start(this@MainActivity) else MonitorService.stop(this@MainActivity)
-        }
-        LifecycleResumeEffect(Unit) {
-            Hub.startSocket()
-            onPauseOrDispose { if (!Settings.bgService) Hub.stopSocket() }
         }
 
         BackHandler(enabled = quakeId.isNotEmpty() || sub.isNotEmpty() || tab != "monitor") {

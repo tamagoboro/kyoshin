@@ -86,7 +86,7 @@ fun BosaiScreen() {
                 }
                 Button(onClick = { SafeMessage.send(context) }, modifier = Modifier.fillMaxWidth()) { Text("無事を送る（LINE などを選ぶ）") }
                 Text(
-                    "現在地が取れないときは、設定で登録した場所の地図リンクを付けます。通知の「無事を送る」ボタンからも送れます。",
+                    "現在地が取れないときは、設定で登録した場所の地図リンクを付けます。",
                     fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -113,7 +113,7 @@ fun BosaiScreen() {
         }
         item {
             Text(
-                "このアプリは自分用です。緊急地震速報は端末標準の機能（エリアメール）もオンにしておいてください。",
+                "このアプリは通知を出しません。緊急地震速報は端末標準の機能（エリアメール）で受け取ってください。",
                 fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary,
             )
         }

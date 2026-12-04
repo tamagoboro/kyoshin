@@ -84,7 +84,7 @@ fun DevScreen(onBack: () -> Unit) {
             }
             item {
                 StatCard("テストデータを流す") {
-                    Hint("通知・読み上げ・全画面表示の動きを確認できます。内容は架空のテストデータです。")
+                    Hint("画面の表示（速報バナー・地図・一覧）を確認できます。内容は架空のテストデータです。")
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(onClick = { Hub.injectTest(Samples.eew()) }) { Text("緊急地震速報") }
                         OutlinedButton(onClick = { Hub.injectTest(Samples.quake()) }) { Text("地震情報") }

@@ -47,8 +47,6 @@ import kotlinx.coroutines.delay
 class EewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setShowWhenLocked(true)
-        setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             KyoshinTheme {
@@ -62,7 +60,7 @@ class EewActivity : ComponentActivity() {
                             Button(onClick = { finish() }) { Text("閉じる") }
                         }
                     } else {
-                        EewScreen(e, onClose = { AlarmSound.stop(); Speaker.stop(); finish() })
+                        EewScreen(e, onClose = { finish() })
                     }
                 }
             }
@@ -128,6 +126,6 @@ private fun EewScreen(e: Eew, onClose: () -> Unit) {
             onClick = onClose,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-        ) { Text("閉じる（音を止める）", fontSize = 16.sp) }
+        ) { Text("閉じる", fontSize = 16.sp) }
     }
 }

@@ -1,7 +1,6 @@
 package com.tamagoboro.kyoshin.core
 
 import android.content.Context
-import com.tamagoboro.kyoshin.alert.Notifier
 import com.tamagoboro.kyoshin.data.AppDatabase
 import com.tamagoboro.kyoshin.data.Settings
 import com.tamagoboro.kyoshin.data.ShakeRecord
@@ -60,8 +59,6 @@ object Realtime {
     private val preRoll = ArrayDeque<Frame>()
     private var rec: MutableList<Frame>? = null
     private var quietCount = 0
-    private var lastShakeNotify = 0L
-    private var lastBigNotify = 0L
     private var lastWidget = 0L
 
     fun init(context: Context) {
@@ -150,24 +147,10 @@ object Realtime {
         val st = Kmoni.stations(app)
         val now = System.currentTimeMillis()
 
-        // 自分の近くの揺れ
-        val near = _nearby.value.mapNotNull { n -> n.history.last().takeIf { !it.isNaN() } }.maxOrNull()
-        if (Settings.shakeNotify && Settings.hasHome && near != null && near >= Settings.shakeThreshold && now - lastShakeNotify > 90_000) {
-            lastShakeNotify = now
-            Notifier.onNearbyShake(app, near.toDouble(), _nearby.value.first().station.name)
-        }
-        // 全国で強い揺れ（震度5弱相当以上を 2 地点以上）
-        val strong = f.values.count { !it.isNaN() && it >= 4.5f }
-        if (Settings.shakeNotify && strong >= 2 && now - lastBigNotify > 180_000) {
-            lastBigNotify = now
-            val s = st.getOrNull(f.maxIndex)
-            Notifier.onStrongShake(app, f.max.toDouble(), s?.let { "${it.pref}${it.name}" } ?: "")
-        }
         Hub.scope.launch { com.tamagoboro.kyoshin.widget.KmoniWidget.refresh(app) }
         if (now - lastWidget > 30_000) {
             lastWidget = now
             WidgetState.setShake(app, f, st.getOrNull(f.maxIndex))
-            if (Settings.ongoingShake) Notifier.updateOngoing(app, f, st.getOrNull(f.maxIndex))
         }
 
         // 録画

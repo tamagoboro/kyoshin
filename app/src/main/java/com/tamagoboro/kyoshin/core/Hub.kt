@@ -1,7 +1,6 @@
 package com.tamagoboro.kyoshin.core
 
 import android.content.Context
-import com.tamagoboro.kyoshin.alert.Notifier
 import com.tamagoboro.kyoshin.data.AppDatabase
 import com.tamagoboro.kyoshin.data.Eew
 import com.tamagoboro.kyoshin.data.EewEntity
@@ -49,7 +48,6 @@ object Hub {
     private val _eews = MutableStateFlow<List<Eew>>(emptyList())
     /** いま有効な緊急地震速報（イベントごとに最新の1件） */
     val eews: StateFlow<List<Eew>> = _eews
-    private val alertedEvents = HashMap<String, Int>()
 
     // ---- 津波 ----
     private val _tsunami = MutableStateFlow<Tsunami?>(null)
@@ -175,7 +173,6 @@ object Hub {
         db.quakes().upsert(merged)
         if (!silent) {
             WidgetState.setQuake(app, merged)
-            Notifier.onQuake(app, q, merged, test)
         } else if (old == null) {
             WidgetState.setQuakeIfNewer(app, merged)
         }
@@ -184,7 +181,6 @@ object Hub {
     // ---------------- 津波 ----------------
     private suspend fun onTsunami(t: Tsunami, silent: Boolean, test: Boolean) {
         db.misc().upsertTsunami(TsunamiEntity((if (test) "test-" else "") + t.id.ifEmpty { "t" + t.issueTime }, t.issueTime ?: System.currentTimeMillis(), t.cancelled, t.maxGrade, t.raw))
-        if (!silent) Notifier.onTsunami(app, t, test)
     }
 
     // ---------------- 緊急地震速報 ----------------
@@ -205,11 +201,6 @@ object Hub {
             db.misc().insertEew(
                 EewEntity(0, e.eventId, e.serial, e.source, e.receivedAt, e.isWarning, e.isCancel, e.isTest, e.hypoName, e.mag, e.maxScale),
             )
-            val lastScale = alertedEvents[e.eventId]
-            val firstTime = lastScale == null && current.none { isSameQuake(it, e) }
-            alertedEvents[e.eventId] = maxOf(lastScale ?: -1, e.maxScale)
-            if (alertedEvents.size > 50) alertedEvents.remove(alertedEvents.keys.first())
-            Notifier.onEew(app, e, firstTime = firstTime, escalated = lastScale != null && e.maxScale > lastScale && e.maxScale >= 45)
         }
     }
 

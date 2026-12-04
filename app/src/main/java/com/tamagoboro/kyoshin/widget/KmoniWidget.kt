@@ -43,7 +43,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.tamagoboro.kyoshin.MainActivity
-import com.tamagoboro.kyoshin.alert.toArgbInt
+import com.tamagoboro.kyoshin.ui.toArgbInt
 import com.tamagoboro.kyoshin.core.Frame
 import com.tamagoboro.kyoshin.core.Hub
 import com.tamagoboro.kyoshin.core.Realtime
