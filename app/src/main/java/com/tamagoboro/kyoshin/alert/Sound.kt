@@ -120,19 +120,39 @@ object Speaker {
         if (!Settings.tts) return
         synchronized(this) {
             if (tts == null) {
-                tts = TextToSpeech(context.applicationContext) { status ->
-                    synchronized(this) {
-                        ready = status == TextToSpeech.SUCCESS
-                        if (ready) {
-                            tts?.language = Locale.JAPAN
-                            pending.forEach { say(it, false) }
-                        }
-                        pending.clear()
-                    }
-                }
+                val app = context.applicationContext
+                android.os.Handler(android.os.Looper.getMainLooper()).post { createTts(app) }
             }
             if (!ready) pending.add(text) else say(text, urgent)
         }
+    }
+
+    private var creating = false
+
+    private fun createTts(app: Context) {
+        synchronized(this) {
+            if (tts != null || creating) return
+            creating = true
+        }
+        val t = TextToSpeech(app) { status ->
+            synchronized(this) {
+                ready = status == TextToSpeech.SUCCESS
+                flush()
+            }
+        }
+        synchronized(this) {
+            tts = t
+            flush()
+        }
+    }
+
+    /** 初期化が終わっていたら、ためておいた文を読み上げる */
+    private fun flush() {
+        val t = tts ?: return
+        if (!ready) return
+        t.language = Locale.JAPAN
+        pending.forEach { say(it, false) }
+        pending.clear()
     }
 
     private fun say(text: String, urgent: Boolean) {

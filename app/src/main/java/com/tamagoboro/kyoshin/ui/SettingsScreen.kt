@@ -1,6 +1,17 @@
 package com.tamagoboro.kyoshin.ui
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.clickable
@@ -46,15 +57,43 @@ fun SettingsScreen(onDev: () -> Unit) {
     val context = LocalContext.current
     val v by Settings.version.collectAsState()
     v.hashCode()
-    androidx.compose.runtime.LaunchedEffect(Settings.widgetArea, Settings.palette) {
+    LaunchedEffect(Settings.widgetArea, Settings.palette) {
         com.tamagoboro.kyoshin.widget.KmoniWidget.refresh(context, force = true)
     }
 
+    var locStatus by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val useLocation: () -> Unit = {
+        locStatus = "位置を調べています…"
+        SafeMessage.currentLocation(context) { l ->
+            if (l == null) {
+                locStatus = "位置が分かりませんでした（位置情報をオンにしてください）"
+            } else {
+                Settings.homeLat = l.first; Settings.homeLon = l.second
+                locStatus = "登録しました"
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) { SafeMessage.reverse(context, l.first, l.second) }
+                    if (r != null) {
+                        if (r.first in Prefs.all) Settings.homePref = r.first
+                        if (r.second.isNotEmpty()) Settings.homeCity = r.second
+                        locStatus = "登録しました（${r.first}${r.second}）"
+                    }
+                }
+            }
+        }
+    }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) useLocation()
+        else context.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
+    }
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { HealthCard() }
         item {
             StatCard("自分の場所") {
                 PrefPicker(Settings.homePref, allowEmpty = true, label = "都道府県") { Settings.homePref = it }
-                var city by rememberSaveable { mutableStateOf(Settings.homeCity) }
+                var city by remember(Settings.homeCity.isEmpty()) { mutableStateOf(Settings.homeCity) }
+                LaunchedEffect(Settings.homeCity) { if (city.trim() != Settings.homeCity) city = Settings.homeCity }
                 OutlinedTextField(
                     city, { city = it; Settings.homeCity = it.trim() },
                     label = { Text("市区町村（例：横浜市、宮古島市）") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -63,12 +102,12 @@ fun SettingsScreen(onDev: () -> Unit) {
                     if (Settings.hasHome) "地点：北緯${fmt(Settings.homeLat, 3)} 東経${fmt(Settings.homeLon, 3)}" else "地点：未設定（到達カウントダウンに使います）",
                     fontSize = 13.sp,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = {
-                        val l = SafeMessage.location(context)
-                        if (l != null) { Settings.homeLat = l.first; Settings.homeLon = l.second }
-                        else context.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
+                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        if (granted) useLocation() else askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                     }) { Text("現在地を使う") }
+                    Text(locStatus, fontSize = 12.sp)
                 }
                 Hint("モニター画面の地図を長押ししても登録できます。現在地を使うには位置情報の権限を許可してください。")
                 if (Settings.hasHome) {
@@ -218,3 +257,43 @@ fun ScalePick(value: Int, withZero: Boolean = false, onPick: (Int) -> Unit) {
     }
 }
 
+
+/** 動かない原因になりやすい許可・設定をまとめて確認する */
+@Composable
+fun HealthCard() {
+    val context = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        tick++
+        onPauseOrDispose { }
+    }
+    tick.hashCode()
+    val nm = context.getSystemService(android.app.NotificationManager::class.java)
+    val pm = context.getSystemService(android.os.PowerManager::class.java)
+    val notif = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+    val full = if (android.os.Build.VERSION.SDK_INT >= 34) nm.canUseFullScreenIntent() else true
+    val battery = pm.isIgnoringBatteryOptimizations(context.packageName)
+    val dnd = nm.isNotificationPolicyAccessGranted
+    val pkg = Uri.parse("package:" + context.packageName)
+    val items = listOf(
+        Triple("通知", notif) { Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName) },
+        Triple("全画面通知（緊急地震速報）", full) { Intent(AndroidSettings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) },
+        Triple("電池の最適化の対象外（常駐が止まらない）", battery) { Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg) },
+        Triple("おやすみモード中も鳴らす", dnd) { Intent(AndroidSettings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) },
+        Triple("自分の場所", Settings.hasHome) { null },
+    )
+    val ng = items.count { !it.second }
+    StatCard(if (ng == 0) "状態チェック：すべてOK" else "状態チェック：${ng}件 要確認") {
+        items.forEach { (label, ok, intent) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (ok) "✓" else "!", color = if (ok) androidx.compose.ui.graphics.Color(0xFF4CBF5F) else androidx.compose.ui.graphics.Color(0xFFFF6B6B), modifier = Modifier.padding(end = 8.dp))
+                Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                if (!ok) {
+                    val i = intent()
+                    if (i != null) TextButton(onClick = { runCatching { context.startActivity(i) } }) { Text("設定する") }
+                    else Text("下で登録", fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}

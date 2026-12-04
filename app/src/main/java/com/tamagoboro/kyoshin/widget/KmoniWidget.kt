@@ -64,9 +64,11 @@ import kotlin.math.min
 /** 強震モニタの地図を画像にして描く（ウィジェット用） */
 object MapRenderer {
     fun render(context: Context, frame: Frame?, wPx: Int, hPx: Int): Bitmap {
-        val w = wPx.coerceIn(120, 700)
-        val h = hPx.coerceIn(120, 700)
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        // ウィジェットに渡せるデータ量には上限があるので、長い辺を 420px までに縮める
+        val k = minOf(1f, 420f / maxOf(wPx, hPx, 1))
+        val w = (wPx * k).toInt().coerceAtLeast(80)
+        val h = (hPx * k).toInt().coerceAtLeast(80)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
         val c = Canvas(bmp)
         val pal = mapPalette(Settings.palette)
         c.drawColor(pal.sea.toArgbInt())

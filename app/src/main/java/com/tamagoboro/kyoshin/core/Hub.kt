@@ -190,9 +190,14 @@ object Hub {
     // ---------------- 緊急地震速報 ----------------
     fun onEew(e: Eew) {
         scope.launch {
+            val now = System.currentTimeMillis()
+            // 発生から 3 分以上たった速報は表示しない（強震モニタは終わった速報を返し続けることがある）
+            val origin = e.originTime
+            if (origin != null && now - origin > 180_000 && !e.isTest) return@launch
             val current = _eews.value
-            val prev = current.firstOrNull { it.eventId == e.eventId }
-            if (prev != null && prev.serial > e.serial && prev.source == e.source) return@launch
+            val prev = current.firstOrNull { it.eventId == e.eventId && it.source == e.source }
+            // 強震モニタは同じ報を毎秒返すので、新しい報（または取消）のときだけ処理する
+            if (prev != null && (prev.serial > e.serial || (prev.serial == e.serial && prev.isCancel == e.isCancel))) return@launch
             // P2P（警報）と強震モニタ（予報含む）が同じ地震を伝えることがあるので、
             // 発生時刻が近く震源も近いものは同じイベントとしてまとめる
             val merged = current.filterNot { it.eventId == e.eventId || isSameQuake(it, e) } + e

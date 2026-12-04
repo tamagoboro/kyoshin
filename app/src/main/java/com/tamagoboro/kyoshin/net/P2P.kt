@@ -79,7 +79,10 @@ object P2PApi {
     }
 }
 
-/** P2P地震情報 WebSocket。切れたら自動で再接続する */
+/**
+ * P2P地震情報 WebSocket。切れたら自動で再接続する。
+ * 回線が遅いと接続に数秒かかるので、接続中に別の接続を始めないようにしている。
+ */
 class P2PSocket(
     private val scope: CoroutineScope,
     private val sandbox: () -> Boolean,
@@ -89,56 +92,75 @@ class P2PSocket(
     @Volatile private var ws: WebSocket? = null
     private var job: Job? = null
     @Volatile private var connected = false
+    @Volatile private var connectingSince = 0L
+    @Volatile private var lastFail = 0L
+    @Volatile private var backoff = 2000L
+    @Volatile private var generation = 0
     @Volatile private var lastUrl = ""
 
     fun start() {
         if (job?.isActive == true) return
         job = scope.launch(Dispatchers.IO) {
-            var backoff = 2000L
             while (isActive) {
-                if (!connected) {
-                    connect()
-                    delay(backoff)
-                    backoff = if (connected) 2000L else minOf(backoff * 2, 60_000L)
-                } else {
-                    // 設定でサンドボックスが切り替わったら繋ぎ直す
-                    if (urlFor() != lastUrl) ws?.close(1000, "switch")
-                    delay(2000)
-                    backoff = 2000L
+                val now = System.currentTimeMillis()
+                when {
+                    connected -> {
+                        // 設定でサンドボックスが切り替わったら繋ぎ直す
+                        if (urlFor() != lastUrl) ws?.close(1000, "switch")
+                    }
+                    connectingSince != 0L && now - connectingSince < 20_000 -> Unit // 接続を待つ
+                    now - lastFail < backoff -> Unit // 少し待ってから再接続
+                    else -> connect()
                 }
+                delay(500)
             }
         }
     }
 
     private fun urlFor() = if (sandbox()) "wss://api-realtime-sandbox.p2pquake.net/v2/ws" else "wss://api.p2pquake.net/v2/ws"
 
+    private fun failed(gen: Int, info: String) {
+        if (gen != generation) return
+        connected = false
+        connectingSince = 0L
+        lastFail = System.currentTimeMillis()
+        backoff = minOf(backoff * 2, 60_000L)
+        onState(false, info)
+    }
+
     private fun connect() {
         val url = urlFor()
         lastUrl = url
+        val gen = ++generation
         ws?.cancel()
+        connectingSince = System.currentTimeMillis()
         onState(false, "接続中…")
         ws = Http.client.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                if (webSocket !== ws) return
+                if (gen != generation) return
                 connected = true
+                connectingSince = 0L
+                backoff = 2000L
                 onState(true, if (url.contains("sandbox")) "接続中（テスト配信）" else "接続中")
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                if (webSocket !== ws) return
+                if (gen != generation) return
                 onMessage(text)
             }
 
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(1000, null)
+                if (gen == generation) { backoff = 1000L }
+                failed(gen, "切断（$code）再接続します")
+            }
+
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                if (webSocket !== ws) return
-                connected = false
-                onState(false, "切断（$code）再接続します")
+                failed(gen, "切断（$code）再接続します")
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                if (webSocket !== ws) return
-                connected = false
-                onState(false, "接続エラー：${t.javaClass.simpleName}")
+                failed(gen, "接続エラー：${t.javaClass.simpleName}（再接続します）")
             }
         })
     }
@@ -146,9 +168,11 @@ class P2PSocket(
     fun stop() {
         job?.cancel()
         job = null
+        generation++
         ws?.close(1000, "bye")
         ws = null
         connected = false
+        connectingSince = 0L
         onState(false, "停止")
     }
 }

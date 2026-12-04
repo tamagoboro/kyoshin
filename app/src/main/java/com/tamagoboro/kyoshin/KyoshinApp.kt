@@ -16,6 +16,11 @@ class KyoshinApp : Application() {
         Notifier.createChannels(this)
         Hub.init(this)
         Realtime.init(this)
-        Hub.scope.launch(Dispatchers.IO) { TravelTime.load(this@KyoshinApp) }
+        Hub.scope.launch(Dispatchers.IO) {
+            // 起動を速くするため、地図などの読み込みを先に始めておく
+            TravelTime.load(this@KyoshinApp)
+            com.tamagoboro.kyoshin.geo.JapanMap.load(this@KyoshinApp)
+            com.tamagoboro.kyoshin.net.Kmoni.stations(this@KyoshinApp)
+        }
     }
 }

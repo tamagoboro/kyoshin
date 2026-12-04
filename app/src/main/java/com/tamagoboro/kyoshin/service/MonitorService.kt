@@ -132,6 +132,40 @@ object SafeMessage {
         best?.let { it.latitude to it.longitude }
     }.getOrNull()
 
+    /** 今の位置を 1 回だけ取る（取れなければ最後に分かった位置） */
+    fun currentLocation(context: Context, onResult: (Pair<Double, Double>?) -> Unit) {
+        val lm = context.getSystemService(LocationManager::class.java)
+        val last = location(context)
+        try {
+            val provider = when {
+                lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+                lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+                else -> null
+            }
+            if (provider == null || Build.VERSION.SDK_INT < 30) { onResult(last); return }
+            var done = false
+            val handler = android.os.Handler(android.os.Looper.getMainLooper())
+            handler.postDelayed({ if (!done) { done = true; onResult(last) } }, 15_000)
+            @Suppress("MissingPermission")
+            lm.getCurrentLocation(provider, null, context.mainExecutor) { l ->
+                if (done) return@getCurrentLocation
+                done = true
+                onResult(l?.let { it.latitude to it.longitude } ?: last)
+            }
+        } catch (e: SecurityException) {
+            onResult(null)
+        }
+    }
+
+    /** 座標から都道府県・市区町村を調べる */
+    fun reverse(context: Context, lat: Double, lon: Double): Pair<String, String>? = runCatching {
+        @Suppress("DEPRECATION")
+        val a = android.location.Geocoder(context, java.util.Locale.JAPAN).getFromLocation(lat, lon, 1)?.firstOrNull() ?: return null
+        val pref = a.adminArea ?: ""
+        val city = a.locality ?: a.subAdminArea ?: ""
+        pref to city
+    }.getOrNull()
+
     fun openShelterMap(context: Context) {
         val i = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode("避難所"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(i) }.onFailure {

@@ -50,7 +50,7 @@ class MapTx(val cx: Float, val cy: Float, val s: Float, val w: Float, val h: Flo
     fun visible(o: Offset, margin: Float = 40f) = o.x > -margin && o.y > -margin && o.x < w + margin && o.y < h + margin
 }
 
-class MapFocus(val lat: Double, val lon: Double, val spanDeg: Float)
+data class MapFocus(val lat: Double, val lon: Double, val spanDeg: Float)
 
 /**
  * 日本地図。ピンチで拡大、ドラッグで移動。表示位置は key ごとに保存する。

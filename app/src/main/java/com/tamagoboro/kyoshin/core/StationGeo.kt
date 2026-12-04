@@ -53,9 +53,10 @@ object StationGeo {
             } else {
                 dao.putGeo(GeoCache(k, 0.0, 0.0, false))
             }
-            if (i % 10 == 9) onProgress(HashMap(found))
+            if (i % 10 == 9) { val m = HashMap(found); withContext(Dispatchers.Main) { onProgress(m) } }
         }
-        onProgress(HashMap(found))
+        val m = HashMap(found)
+        withContext(Dispatchers.Main) { onProgress(m) }
     }
 
     /** 「＊」や「（臨時）」のような付記を外す */
