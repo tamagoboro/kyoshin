@@ -70,6 +70,8 @@ object Settings {
     var theme: String get() = str("theme", "dark"); set(v) = put { putString("theme", v) }
     var palette: Int get() = int("palette", 0); set(v) = put { putInt("palette", v) }
     var keepScreenOn: Boolean get() = bool("keepScreenOn", false); set(v) = put { putBoolean("keepScreenOn", v) }
+    /** ウィジェットの範囲：0=全国 1=自分の周り */
+    var widgetArea: Int get() = int("widgetArea", 0); set(v) = put { putInt("widgetArea", v) }
     var showKmoniLegend: Boolean get() = bool("showLegend", true); set(v) = put { putBoolean("showLegend", v) }
 
     // ---- 開発者 ----

@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33) askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
         Hub.startSocket()
         MonitorService.start(this)
+        com.tamagoboro.kyoshin.service.Watchdog.schedule(this)
         setContent { KyoshinTheme { Root() } }
     }
 

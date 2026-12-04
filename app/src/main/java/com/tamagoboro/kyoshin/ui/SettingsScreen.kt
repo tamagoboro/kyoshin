@@ -46,6 +46,9 @@ fun SettingsScreen(onDev: () -> Unit) {
     val context = LocalContext.current
     val v by Settings.version.collectAsState()
     v.hashCode()
+    androidx.compose.runtime.LaunchedEffect(Settings.widgetArea, Settings.palette) {
+        com.tamagoboro.kyoshin.widget.KmoniWidget.refresh(context, force = true)
+    }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -165,6 +168,12 @@ fun SettingsScreen(onDev: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("標準", "明るい", "高コントラスト").forEachIndexed { i, l ->
                         FilterChip(selected = Settings.palette == i, onClick = { Settings.palette = i }, label = { Text(l) })
+                    }
+                }
+                Text("強震モニタのウィジェットの範囲", fontSize = 13.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("全国", "自分の周り").forEachIndexed { i, l ->
+                        FilterChip(selected = Settings.widgetArea == i, onClick = { Settings.widgetArea = i }, label = { Text(l) })
                     }
                 }
                 Toggle("モニター画面を消さない", Settings.keepScreenOn) { Settings.keepScreenOn = it }

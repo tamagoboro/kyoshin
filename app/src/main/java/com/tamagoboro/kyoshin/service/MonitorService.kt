@@ -150,6 +150,7 @@ object SafeMessage {
 class Watchdog(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (Settings.bgService) MonitorService.start(applicationContext)
+        com.tamagoboro.kyoshin.widget.KmoniWidget.refresh(applicationContext, force = true)
         return Result.success()
     }
 

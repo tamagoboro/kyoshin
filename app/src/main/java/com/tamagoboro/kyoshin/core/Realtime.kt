@@ -163,6 +163,7 @@ object Realtime {
             val s = st.getOrNull(f.maxIndex)
             Notifier.onStrongShake(app, f.max.toDouble(), s?.let { "${it.pref}${it.name}" } ?: "")
         }
+        Hub.scope.launch { com.tamagoboro.kyoshin.widget.KmoniWidget.refresh(app) }
         if (now - lastWidget > 30_000) {
             lastWidget = now
             WidgetState.setShake(app, f, st.getOrNull(f.maxIndex))
